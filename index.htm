@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Frogger Mobile Quest</title>
+    <style>
+        :root {
+            --bg-color: #1a1a2e;
+            --grass: #27ae60;
+            --road: #34495e;
+            --water: #2980b9;
+            --accent: #e74c3c;
+            --text: #ffffff;
+            --victory: #f1c40f;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            color: var(--text);
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 100%;
+            max-height: 800px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+        }
+
+        canvas {
+            background: #000;
+            display: block;
+            width: 100%;
+            flex-grow: 1;
+            image-rendering: pixelated;
+        }
+
+        /* Screens */
+        .screen {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(26, 26, 46, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .hidden { display: none !important; }
+
+        h1 { margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; color: #f1c40f; }
+        #win-title { color: #2ecc71; text-shadow: 0 0 20px rgba(46, 204, 113, 0.5); }
+
+        /* Character Selection */
+        .char-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .char-card {
+            background: #16213e;
+            border: 3px solid transparent;
+            border-radius: 12px;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .char-card.selected {
+            border-color: #f1c40f;
+            transform: scale(1.1);
+            background: #0f3460;
+        }
+
+        .char-card img {
+            width: 60px;
+            height: 60px;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto 5px;
+            background: #333;
+            border-radius: 50%;
+        }
+
+        .char-card span { font-size: 12px; display: block; }
+
+        button {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #1e8449;
+        }
+
+        button:active { transform: translateY(2px); box-shadow: 0 2px 0 #1e8449; }
+        .btn-win { background: #f1c40f; box-shadow: 0 4px 0 #d4ac0d; color: #000; }
+
+        /* UI Overlay */
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-weight: bold;
+            font-size: 18px;
+            text-shadow: 2px 2px 2px #000;
+            z-index: 5;
+        }
+
+        /* Controls */
+        #controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 80px);
+            gap: 10px;
+            padding: 15px;
+            background: #0f3460;
+            width: 100%;
+        }
+
+        .btn-ctrl {
+            background: #16213e;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            box-shadow: 0 4px 0 #000;
+        }
+
+        .btn-ctrl:active { background: #533483; transform: translateY(2px); box-shadow: 0 2px 0 #000; }
+        .up { grid-column: 2; }
+        .left { grid-column: 1; grid-row: 2; }
+        .down { grid-column: 2; grid-row: 2; }
+        .right { grid-column: 3; grid-row: 2; }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui">
+        <div>SCORE: <span id="score">0</span></div>
+        <div>LIVES: <span id="lives">3</span></div>
+    </div>
+
+    <div id="start-screen" class="screen">
+        <h1>FROGGER QUEST</h1>
+        <p>Оберіть свого героя:</p>
+        <div class="char-grid" id="char-list">
+            <div class="char-card" data-hero="Tito.png">
+                <img src="Tito.png" alt="🐸">
+                <span>Tito</span>
+            </div>
+            <div class="char-card" data-hero="Smartik.png">
+                <img src="Smartik.png" alt="🦊">
+                <span>Smartik</span>
+            </div>
+            <div class="char-card" data-hero="Junior.png">
+                <img src="Junior.png" alt="🐱">
+                <span>Junior</span>
+            </div>
+            <div class="char-card" data-hero="Fil.png">
+                <img src="Fil.png" alt="🐶">
+                <span>Fil</span>
+            </div>
+            <div class="char-card" data-hero="Milka.png">
+                <img src="Milka.png" alt="🐼">
+                <span>Milka</span>
+            </div>
+        </div>
+        <button id="btn-play">ГРАТИ</button>
+    </div>
+
+    <div id="over-screen" class="screen hidden">
+        <h1 id="over-title">GAME OVER</h1>
+        <p>Ваш рахунок: <span id="final-score">0</span></p>
+        <button id="btn-restart">ЗНОВУ</button>
+    </div>
+
+    <div id="win-screen" class="screen hidden">
+        <h1 id="win-title">🎉 ПЕРЕМОГА! 🎉</h1>
+        <p>Ви пройшли квест!</p>
+        <p>Фінальний рахунок: <span id="win-score">0</span></p>
+        <button id="btn-win-restart" class="btn-win">ЩЕ РАЗ</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="controls">
+        <div class="btn-ctrl up" onclick="move('up')">▲</div>
+        <div class="btn-ctrl left" onclick="move('left')">◀</div>
+        <div class="btn-ctrl down" onclick="move('down')">▼</div>
+        <div class="btn-ctrl right" onclick="move('right')">▶</div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+    
+    // Config
+    const COLS = 10;
+    const ROWS = 14;
+    let CELL_SIZE;
+    
+    let score = 0;
+    let lives = 3;
+    let gameActive = false;
+    let selectedHeroImg = null;
+    let currentHeroSrc = "";
+
+    // Game Objects
+    let player = { x: 5, y: 13 };
+    let rows = [];
+
+    function initLayout() {
+        const containerWidth = canvas.clientWidth;
+        canvas.width = containerWidth;
+        CELL_SIZE = canvas.width / COLS;
+        canvas.height = CELL_SIZE * ROWS;
+    }
+
+    class Obstacle {
+        constructor(x, row, speed, type) {
+            this.x = x;
+            this.row = row;
+            this.speed = speed;
+            this.type = type; 
+            this.w = type === 'log' ? CELL_SIZE * 2.5 : CELL_SIZE * 1.5;
+            this.h = CELL_SIZE * 0.8;
+            this.color = this.getRandomColor(type);
+        }
+
+        getRandomColor(type) {
+            if (type === 'car') {
+                const colors = ['#e74c3c', '#f1c40f', '#9b59b6', '#ecf0f1', '#e67e22'];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+            return '#8e44ad'; 
+        }
+
+        update() {
+            this.x += this.speed;
+            if (this.speed > 0 && this.x > canvas.width) this.x = -this.w;
+            if (this.speed < 0 && this.x < -this.w) this.x = canvas.width;
+        }
+
+        draw() {
+            ctx.save();
+            if (this.type === 'car') {
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 5;
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.fillRect(this.x, this.row * CELL_SIZE + CELL_SIZE * 0.1, this.w, this.h);
+                // Wheels
+                ctx.fillStyle = '#000';
+                ctx.fillRect(this.x + 5, this.row * CELL_SIZE, 10, 5);
+                ctx.fillRect(this.x + this.w - 15, this.row * CELL_SIZE, 10, 5);
+            } else {
+                // Log
+                ctx.fillStyle = '#5d4037';
+                ctx.fillRect(this.x, this.row * CELL_SIZE + CELL_SIZE * 0.1, this.w, this.h);
+                ctx.strokeStyle = '#3e2723';
+                ctx.strokeRect(this.x + 5, this.row * CELL_SIZE + CELL_SIZE * 0.2, this.w - 10, this.h - CELL_SIZE * 0.2);
+            }
+            ctx.restore();
+        }
+    }
+
+    // РАНДОМНА ГЕНЕРАЦІЯ РІВНЯ
+    function generateRows() {
+        rows = [];
+        // Рядок 0 - завжди фініш (трава)
+        rows[0] = { type: 'grass', obstacles: [], isFinish: true };
+        
+        // Рядок 13 - завжди старт (трава)
+        rows[ROWS-1] = { type: 'grass', obstacles: [] };
+
+        for (let i = 1; i < ROWS - 1; i++) {
+            let type;
+            const rand = Math.random();
+            
+            // Випадковий вибір типу рядка
+            if (rand < 0.45) type = 'road';
+            else if (rand < 0.85) type = 'water';
+            else type = 'grass';
+
+            const rowData = { type: type, obstacles: [] };
+            
+            if (type === 'road' || type === 'water') {
+                const speed = (Math.random() * 1.5 + 1) * (Math.random() > 0.5 ? 1 : -1);
+                const count = type === 'water' ? 3 : 2;
+                const obsType = type === 'road' ? 'car' : 'log';
+                for (let j = 0; j < count; j++) {
+                    rowData.obstacles.push(new Obstacle(j * (canvas.width / count) + Math.random()*50, i, speed, obsType));
+                }
+            }
+            rows[i] = rowData;
+        }
+    }
+
+    function move(dir) {
+        if (!gameActive) return;
+        if (dir === 'up' && player.y > 0) {
+            player.y--;
+            score += 10;
+            if (player.y === 0) win(); // Виклик перемоги
+        }
+        if (dir === 'down' && player.y < ROWS - 1) player.y++;
+        if (dir === 'left' && player.x > 0) player.x--;
+        if (dir === 'right' && player.x < COLS - 1) player.x++;
+        scoreEl.innerText = score;
+    }
+
+    function win() {
+        gameActive = false;
+        score += 500;
+        document.getElementById('win-screen').classList.remove('hidden');
+        document.getElementById('win-score').innerText = score;
+    }
+
+    function die() {
+        lives--;
+        livesEl.innerText = lives;
+        player.y = ROWS - 1;
+        player.x = 5;
+        if (lives <= 0) {
+            gameOver();
+        }
+    }
+
+    function gameOver() {
+        gameActive = false;
+        document.getElementById('over-screen').classList.remove('hidden');
+        document.getElementById('final-score').innerText = score;
+    }
+
+    function update() {
+        if (!gameActive) return;
+
+        rows.forEach(row => {
+            row.obstacles.forEach(obs => obs.update());
+        });
+
+        // Collision Logic
+        const currentRow = rows[player.y];
+        const playerXPos = player.x * CELL_SIZE;
+        const playerCenter = playerXPos + CELL_SIZE / 2;
+
+        if (currentRow.type === 'road') {
+            currentRow.obstacles.forEach(car => {
+                if (playerXPos < car.x + car.w && playerXPos + CELL_SIZE > car.x) {
+                    die();
+                }
+            });
+        } else if (currentRow.type === 'water') {
+            let onLog = false;
+            currentRow.obstacles.forEach(log => {
+                if (playerCenter > log.x && playerCenter < log.x + log.w) {
+                    onLog = true;
+                    player.x += log.speed / CELL_SIZE;
+                }
+            });
+            if (!onLog || player.x < -0.5 || player.x >= COLS - 0.5) {
+                die();
+            }
+        }
+
+        draw();
+        requestAnimationFrame(update);
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw background rows
+        for (let i = 0; i < ROWS; i++) {
+            if (rows[i].type === 'grass') {
+                ctx.fillStyle = rows[i].isFinish ? '#f1c40f' : '#27ae60';
+            }
+            else if (rows[i].type === 'road') ctx.fillStyle = '#34495e';
+            else if (rows[i].type === 'water') ctx.fillStyle = '#2980b9';
+            
+            ctx.fillRect(0, i * CELL_SIZE, canvas.width, CELL_SIZE);
+            
+            // Road lines
+            if (rows[i].type === 'road') {
+                ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+                ctx.setLineDash([10, 10]);
+                ctx.beginPath();
+                ctx.moveTo(0, i * CELL_SIZE);
+                ctx.lineTo(canvas.width, i * CELL_SIZE);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+
+        // Draw Obstacles
+        rows.forEach(row => {
+            row.obstacles.forEach(obs => obs.draw());
+        });
+
+        // Draw Player
+        const px = player.x * CELL_SIZE;
+        const py = player.y * CELL_SIZE;
+        
+        if (selectedHeroImg && selectedHeroImg.complete) {
+            ctx.drawImage(selectedHeroImg, px + 5, py + 5, CELL_SIZE - 10, CELL_SIZE - 10);
+        } else {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(px + CELL_SIZE/2, py + CELL_SIZE/2, CELL_SIZE/3, 0, Math.PI*2);
+            ctx.fill();
+        }
+    }
+
+    // Input Handling
+    window.addEventListener('keydown', e => {
+        if (e.key === 'ArrowUp') move('up');
+        if (e.key === 'ArrowDown') move('down');
+        if (e.key === 'ArrowLeft') move('left');
+        if (e.key === 'ArrowRight') move('right');
+    });
+
+    document.querySelectorAll('.char-card').forEach(card => {
+        card.addEventListener('click', () => {
+            document.querySelectorAll('.char-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            currentHeroSrc = card.getAttribute('data-hero');
+        });
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+        if (!currentHeroSrc) {
+            alert("Виберіть героя!");
+            return;
+        }
+        selectedHeroImg = new Image();
+        selectedHeroImg.src = currentHeroSrc;
+        
+        document.getElementById('start-screen').classList.add('hidden');
+        startGame();
+    });
+
+    // Рестарт для обох екранів
+    [document.getElementById('btn-restart'), document.getElementById('btn-win-restart')].forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.getElementById('over-screen').classList.add('hidden');
+            document.getElementById('win-screen').classList.add('hidden');
+            startGame();
+        });
+    });
+
+    function startGame() {
+        score = 0;
+        lives = 3;
+        player = { x: 5, y: 13 };
+        scoreEl.innerText = score;
+        livesEl.innerText = lives;
+        initLayout();
+        generateRows(); // Генеруємо новий випадковий рівень
+        gameActive = true;
+        update();
+    }
+
+    window.addEventListener('resize', initLayout);
+    initLayout();
+
+</script>
+</body>
+</html>
